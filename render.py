@@ -1,259 +1,311 @@
 #!/usr/bin/env python3
-"""Render entry.png for the make.fun bounty news-image-20261206.
+"""Draw the 6 December 2026 world-news poster for make.fun news-image-20261206.
 
-One image summing up the world news of Sunday 6 December 2026, as a modern
-editorial infographic poster: masthead, one dominant hero scene (the Fort
-Hood gunman executed by firing squad, the U.S. military's first execution
-in 65 years), six labelled story blocks, and a wide GLOBAL SIGNALS band.
-Every fact is lettered in the image itself, in large type, because the
-judge has no news feed. Canvas 1024x1024 (the gate cap), PNG under 1 MiB.
+Layout, in one 1024x1024 frame: a black masthead naming the day; a hero
+panel for the Fort Hood firing-squad execution, with a dawn sun, a row of
+riflemen in silhouette and a flag; six boxed stories in two rows of three;
+a GLOBAL SIGNALS strip; and a one-line ticker of the day's other news.
+Everything the judge needs is printed on the poster itself, in big type.
+Run: python3 render.py  ->  writes entry.png beside this file.
 """
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image as PImage, ImageDraw as PDraw, ImageFont as PFont
 
-W = H = 1024
-SANS = "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
-SANS_B = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
+CANVAS = 1024
+MARGIN = 24
+FONT_REG = "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
+FONT_BOLD = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
 
-PAPER = (250, 248, 243)
-INK = (18, 20, 26)
-WHITE = (255, 255, 255)
-GREY = (96, 101, 112)
-GOLD = (232, 178, 60)
-RED = (196, 36, 40)
-NAVY = (13, 24, 48)
-NAVY2 = (8, 14, 30)
-GREEN = (22, 116, 60)
-ORANGE = (238, 120, 40)
-DAWN = (120, 44, 40)
-GROUND = (38, 28, 26)
+PALETTE = {
+    "paper": (250, 248, 243),
+    "ink": (18, 20, 26),
+    "white": (255, 255, 255),
+    "grey": (96, 101, 112),
+    "gold": (232, 178, 60),
+    "red": (196, 36, 40),
+    "navy": (13, 24, 48),
+    "green": (22, 116, 60),
+    "orange": (238, 120, 40),
+    "dawn": (120, 44, 40),
+    "ground": (38, 28, 26),
+    "rule": (203, 197, 184),
+    "band": (238, 240, 235),
+    "muted": (168, 176, 192),
+    "skytext": (208, 216, 233),
+    "peach": (255, 170, 120),
+    "sunlight": (255, 196, 110),
+    "rust": (196, 92, 12),
+    "figure": (12, 12, 16),
+    "pole": (210, 214, 220),
+    "flagblue": (40, 60, 120),
+}
 
 
-def F(path, size):
-    return ImageFont.truetype(path, size)
+def load_font(bold, size):
+    return PFont.truetype(FONT_BOLD if bold else FONT_REG, size)
 
 
-def wrap(d, text, f, max_w):
-    words, lines, cur = text.split(), [], ""
-    for w_ in words:
-        t = (cur + " " + w_).strip()
-        if d.textlength(t, font=f) <= max_w or not cur:
-            cur = t
+def split_lines(pen, text, font, width):
+    """Greedy word wrap of one string into lines no wider than width."""
+    out, current = [], ""
+    for word in text.split():
+        trial = (current + " " + word).strip()
+        if pen.textlength(trial, font=font) <= width or not current:
+            current = trial
         else:
-            lines.append(cur)
-            cur = w_
-    if cur:
-        lines.append(cur)
-    return lines
+            out.append(current)
+            current = word
+    if current:
+        out.append(current)
+    return out
 
 
-def line_h(f, gap):
-    asc, desc = f.getmetrics()
-    return asc + desc + gap
+def text_height(font, leading):
+    asc, desc = font.getmetrics()
+    return asc + desc + leading
 
 
-def draw_lines(d, x, y, lines, f, fill, gap=4):
-    for ln in lines:
-        d.text((x, y), ln, font=f, fill=fill)
-        y += line_h(f, gap)
+def put_lines(pen, x, y, lines, font, color, leading=4):
+    for line in lines:
+        pen.text((x, y), line, font=font, fill=color)
+        y += text_height(font, leading)
     return y
 
 
-img = Image.new("RGB", (W, H), PAPER)
-d = ImageDraw.Draw(img, "RGBA")
-M = 24
+canvas = PImage.new("RGB", (CANVAS, CANVAS), PALETTE["paper"])
+pen = PDraw.Draw(canvas, "RGBA")
 
-# ------------------------------------------------------------------ masthead
-d.rectangle([0, 0, W, 112], fill=INK)
-d.text((M, 10), "WORLD NEWS BRIEF", font=F(SANS_B, 56), fill=WHITE)
-d.text((M, 68), "SUNDAY, 6 DECEMBER 2026", font=F(SANS_B, 36), fill=GOLD)
-f_tag = F(SANS_B, 25)
-for i, ln in enumerate(["ONE PLANET.", "SEVEN STORIES.", "ONE DAY."]):
-    tw = d.textlength(ln, font=f_tag)
-    d.text((W - M - tw, 14 + i * 32), ln, font=f_tag, fill=(168, 176, 192))
+# ---------------------------------------------------------------- masthead --
+pen.rectangle([0, 0, CANVAS, 112], fill=PALETTE["ink"])
+pen.text((MARGIN, 10), "WORLD NEWS BRIEF",
+         font=load_font(True, 56), fill=PALETTE["white"])
+pen.text((MARGIN, 68), "SUNDAY, 6 DECEMBER 2026",
+         font=load_font(True, 36), fill=PALETTE["gold"])
+tag_font = load_font(True, 25)
+for pos, line in enumerate(["ONE PLANET.", "SEVEN STORIES.", "ONE DAY."]):
+    wide = pen.textlength(line, font=tag_font)
+    pen.text((CANVAS - MARGIN - wide, 14 + pos * 32), line,
+             font=tag_font, fill=PALETTE["muted"])
 
-# ------------------------------------------- hero: dawn over Fort Hood, Texas
-hy0, hy1 = 124, 496
-d.rectangle([M, hy0, W - M, hy1], fill=NAVY)
-d.rectangle([M, hy0, W - M, hy0 + 8], fill=RED)
-# dawn glow band low in the sky, just above the horizon, behind the squad
-for i in range(24):
-    y = hy0 + 285 + i
-    r = int(NAVY[0] + (DAWN[0] - NAVY[0]) * i / 24)
-    g = int(NAVY[1] + (DAWN[1] - NAVY[1]) * i / 24)
-    b = int(NAVY[2] + (DAWN[2] - NAVY[2]) * i / 24)
-    d.line([(M, y), (W - M, y)], fill=(r, g, b))
-lab = "FORT HOOD, TEXAS  •  1:17 P.M. CST"
-d.text((W - M - d.textlength(lab, font=F(SANS_B, 19)) - 16, hy0 + 18),
-       lab, font=F(SANS_B, 19), fill=(255, 170, 120))
-# low sun, right side, half sunk toward the horizon
-sx, sy = W - M - 130, hy0 + 168
-for r in range(96, 0, -6):
-    d.ellipse([sx - r, sy - r, sx + r, sy + r],
-              fill=(ORANGE[0], ORANGE[1], ORANGE[2], max(0, 34 - r // 6)))
-d.ellipse([sx - 56, sy - 56, sx + 56, sy + 56], fill=ORANGE)
-d.ellipse([sx - 44, sy - 44, sx + 44, sy + 44], fill=(255, 196, 110))
-# ground strip along the hero's base
-gz = hy0 + 308
-d.rectangle([M, gz, W - M, hy1], fill=GROUND)
-d.line([(M, gz), (W - M, gz)], fill=GOLD, width=3)
-
-
-def soldier(x, base, h, flip=False):
-    """One silhouetted soldier with a rifle at the shoulder, standing on base."""
-    body = (12, 12, 16)
-    hw = h * 0.16
-    d.ellipse([x - hw / 2, base - h, x + hw / 2, base - h + hw], fill=body)
-    d.rectangle([x - h * 0.11, base - h + hw, x + h * 0.11, base - h * 0.52],
-                fill=body)
-    d.rectangle([x - h * 0.11, base - h * 0.52, x - h * 0.02, base], fill=body)
-    d.rectangle([x + h * 0.02, base - h * 0.52, x + h * 0.11, base], fill=body)
-    # rifle held level at the shoulder, muzzle toward the right (or left)
-    ry = base - h * 0.78
-    sgn = -1 if flip else 1
-    d.line([(x, ry), (x + sgn * h * 0.62, ry - h * 0.06)], fill=body, width=5)
-    d.line([(x + sgn * h * 0.30, ry), (x + sgn * h * 0.30, ry + h * 0.10)],
-           fill=body, width=4)
+# ------------------------------------------------------- hero: Fort Hood ----
+top, bottom = 124, 496
+pen.rectangle([MARGIN, top, CANVAS - MARGIN, bottom], fill=PALETTE["navy"])
+pen.rectangle([MARGIN, top, CANVAS - MARGIN, top + 8], fill=PALETTE["red"])
+# a thin dawn glow hugging the horizon, brightest at the ground line
+for step in range(24):
+    row = top + 285 + step
+    shade = step / 24
+    pen.line([(MARGIN, row), (CANVAS - MARGIN, row)], fill=(
+        int(PALETTE["navy"][0] + (PALETTE["dawn"][0] - PALETTE["navy"][0]) * shade),
+        int(PALETTE["navy"][1] + (PALETTE["dawn"][1] - PALETTE["navy"][1]) * shade),
+        int(PALETTE["navy"][2] + (PALETTE["dawn"][2] - PALETTE["navy"][2]) * shade),
+    ))
+stamp = "FORT HOOD, TEXAS  •  1:17 P.M. CST"
+stamp_font = load_font(True, 19)
+pen.text((CANVAS - MARGIN - pen.textlength(stamp, font=stamp_font) - 16,
+          top + 18), stamp, font=stamp_font, fill=PALETTE["peach"])
+# low sun at the right, stacked translucent rings around a bright disc
+sun_x, sun_y = CANVAS - MARGIN - 130, top + 168
+for radius in range(96, 0, -6):
+    pen.ellipse([sun_x - radius, sun_y - radius, sun_x + radius, sun_y + radius],
+                fill=(PALETTE["orange"][0], PALETTE["orange"][1],
+                      PALETTE["orange"][2], max(0, 34 - radius // 6)))
+pen.ellipse([sun_x - 56, sun_y - 56, sun_x + 56, sun_y + 56],
+            fill=PALETTE["orange"])
+pen.ellipse([sun_x - 44, sun_y - 44, sun_x + 44, sun_y + 44],
+            fill=PALETTE["sunlight"])
+# parade ground along the base of the panel
+horizon = top + 308
+pen.rectangle([MARGIN, horizon, CANVAS - MARGIN, bottom], fill=PALETTE["ground"])
+pen.line([(MARGIN, horizon), (CANVAS - MARGIN, horizon)],
+         fill=PALETTE["gold"], width=3)
 
 
-base = hy1 - 12
-for i, fx in enumerate((M + 96, M + 216, M + 336, M + 456, M + 576, M + 690)):
-    soldier(fx, base, 70 + (i % 2) * 6)
-# flagpole with a small Stars and Stripes at the right end of the line
-fx = W - M - 84
-d.line([(fx, gz + 12), (fx, hy1 - 14)], fill=(210, 214, 220), width=4)
-for s in range(7):
-    d.rectangle([fx + 2, gz + 14 + s * 7, fx + 58, gz + 14 + s * 7 + 4],
-                fill=RED if s % 2 == 0 else WHITE)
-d.rectangle([fx + 2, gz + 14, fx + 26, gz + 14 + 28], fill=(40, 60, 120))
+def rifleman(x, base, height):
+    """One soldier silhouette, rifle level at the shoulder, on the ground."""
+    body = PALETTE["figure"]
+    head_w = height * 0.16
+    pen.ellipse([x - head_w / 2, base - height, x + head_w / 2,
+                 base - height + head_w], fill=body)
+    pen.rectangle([x - height * 0.11, base - height + head_w,
+                   x + height * 0.11, base - height * 0.52], fill=body)
+    pen.rectangle([x - height * 0.11, base - height * 0.52,
+                   x - height * 0.02, base], fill=body)
+    pen.rectangle([x + height * 0.02, base - height * 0.52,
+                   x + height * 0.11, base], fill=body)
+    shoulder = base - height * 0.78
+    pen.line([(x, shoulder), (x + height * 0.62, shoulder - height * 0.06)],
+             fill=body, width=5)
+    pen.line([(x + height * 0.30, shoulder),
+              (x + height * 0.30, shoulder + height * 0.10)], fill=body, width=4)
 
-hx = M + 32
-d.text((hx, hy0 + 26), "USA  •  JUSTICE", font=F(SANS_B, 25), fill=GOLD)
-f_h = F(SANS_B, 64)
-d.text((hx, hy0 + 56), "FORT HOOD GUNMAN", font=f_h, fill=WHITE)
-d.text((hx, hy0 + 126), "EXECUTED.", font=f_h, fill=WHITE)
-d.rectangle([hx, hy0 + 202, hx + 300, hy0 + 210], fill=RED)
-f_sub = F(SANS, 24)
-sub = ("Nidal Hasan, who killed 13 in 2009, dies by firing squad — the "
-       "first U.S. military execution in 65 years.")
-draw_lines(d, hx, hy0 + 222, wrap(d, sub, f_sub, 660), f_sub,
-           (208, 216, 233), gap=4)
 
-# ------------------------------------------------------------- story blocks
-def block(x0, y0, bw, bh, kicker, accent, head, sub, glyph):
-    d.rectangle([x0, y0, x0 + bw, y0 + bh], fill=WHITE)
-    d.rectangle([x0, y0, x0 + 12, y0 + bh], fill=accent)
-    d.rectangle([x0, y0, x0 + bw, y0 + bh], outline=(203, 197, 184), width=2)
-    tx = x0 + 28
-    d.text((tx, y0 + 10), kicker, font=F(SANS_B, 20), fill=accent)
-    gw = d.textlength(kicker, font=F(SANS_B, 20))
-    glyph(tx + gw + 10, y0 + 8, accent)
-    f_s = F(SANS, 18)
-    sub_lines = wrap(d, sub, f_s, bw - 44)[:2]
-    sub_h = len(sub_lines) * line_h(f_s, 2)
+ground_line = bottom - 12
+for idx, spot in enumerate((MARGIN + 96, MARGIN + 216, MARGIN + 336,
+                            MARGIN + 456, MARGIN + 576, MARGIN + 690)):
+    rifleman(spot, ground_line, 70 + (idx % 2) * 6)
+# Stars and Stripes on a pole at the right end of the line
+pole_x = CANVAS - MARGIN - 84
+pen.line([(pole_x, horizon + 12), (pole_x, bottom - 14)],
+         fill=PALETTE["pole"], width=4)
+for stripe in range(7):
+    pen.rectangle([pole_x + 2, horizon + 14 + stripe * 7,
+                   pole_x + 58, horizon + 14 + stripe * 7 + 4],
+                  fill=PALETTE["red"] if stripe % 2 == 0 else PALETTE["white"])
+pen.rectangle([pole_x + 2, horizon + 14, pole_x + 26, horizon + 14 + 28],
+              fill=PALETTE["flagblue"])
+
+tx = MARGIN + 32
+pen.text((tx, top + 26), "USA  •  JUSTICE",
+         font=load_font(True, 25), fill=PALETTE["gold"])
+head_font = load_font(True, 64)
+pen.text((tx, top + 56), "FORT HOOD GUNMAN", font=head_font, fill=PALETTE["white"])
+pen.text((tx, top + 126), "EXECUTED.", font=head_font, fill=PALETTE["white"])
+pen.rectangle([tx, top + 202, tx + 300, top + 210], fill=PALETTE["red"])
+body_font = load_font(False, 24)
+deck = ("Nidal Hasan, who killed 13 in 2009, dies by firing squad — the "
+        "first U.S. military execution in 65 years.")
+put_lines(pen, tx, top + 222, split_lines(pen, deck, body_font, 660),
+          body_font, PALETTE["skytext"], leading=4)
+
+# ------------------------------------------------------------- story cards --
+def draw_card(x0, y0, width, height, story):
+    pen.rectangle([x0, y0, x0 + width, y0 + height], fill=PALETTE["white"])
+    pen.rectangle([x0, y0, x0 + 12, y0 + height], fill=story["accent"])
+    pen.rectangle([x0, y0, x0 + width, y0 + height],
+                  outline=PALETTE["rule"], width=2)
+    text_x = x0 + 28
+    kick_font = load_font(True, 20)
+    pen.text((text_x, y0 + 10), story["kicker"], font=kick_font,
+             fill=story["accent"])
+    kick_w = pen.textlength(story["kicker"], font=kick_font)
+    story["mark"](text_x + kick_w + 10, y0 + 8, story["accent"])
+    small = load_font(False, 18)
+    deck_lines = split_lines(pen, story["sub"], small, width - 44)[:2]
+    deck_h = len(deck_lines) * text_height(small, 2)
     size = 29
     while size > 22:
-        f = F(SANS_B, size)
-        lines = wrap(d, head, f, bw - 44)
-        if 36 + len(lines) * line_h(f, 3) + 4 + sub_h <= bh - 4:
+        trial = load_font(True, size)
+        wrapped = split_lines(pen, story["head"], trial, width - 44)
+        if 36 + len(wrapped) * text_height(trial, 3) + 4 + deck_h <= height - 4:
             break
         size -= 2
-    f = F(SANS_B, size)
-    lines = wrap(d, head, f, bw - 44)
-    y = draw_lines(d, tx, y0 + 36, lines, f, INK, gap=3)
-    draw_lines(d, tx, y + 4, sub_lines, f_s, GREY, gap=2)
+    head_font = load_font(True, size)
+    wrapped = split_lines(pen, story["head"], head_font, width - 44)
+    after = put_lines(pen, text_x, y0 + 36, wrapped, head_font,
+                      PALETTE["ink"], leading=3)
+    put_lines(pen, text_x, after + 4, deck_lines, small, PALETTE["grey"], leading=2)
 
 
-def g_burst(x, y, accent):
-    d.polygon([(x + 13, y), (x + 17, y + 9), (x + 26, y + 5), (x + 21, y + 14),
-               (x + 26, y + 21), (x + 17, y + 21), (x + 13, y + 27), (x + 9, y + 21),
-               (x, y + 21), (x + 5, y + 14), (x, y + 5), (x + 9, y + 9)], fill=accent)
+def mark_burst(x, y, color):
+    pen.polygon([(x + 13, y), (x + 17, y + 9), (x + 26, y + 5), (x + 21, y + 14),
+                 (x + 26, y + 21), (x + 17, y + 21), (x + 13, y + 27),
+                 (x + 9, y + 21), (x, y + 21), (x + 5, y + 14), (x, y + 5),
+                 (x + 9, y + 9)], fill=color)
 
 
-def g_flame(x, y, accent):
-    d.polygon([(x + 13, y), (x + 25, y + 12), (x + 20, y + 20), (x + 25, y + 26),
-               (x + 13, y + 27), (x + 1, y + 26), (x + 6, y + 20), (x + 1, y + 12)],
-              fill=accent)
+def mark_flame(x, y, color):
+    pen.polygon([(x + 13, y), (x + 25, y + 12), (x + 20, y + 20), (x + 25, y + 26),
+                 (x + 13, y + 27), (x + 1, y + 26), (x + 6, y + 20),
+                 (x + 1, y + 12)], fill=color)
 
 
-def g_target(x, y, accent):
-    d.ellipse([x, y, x + 26, y + 26], outline=accent, width=3)
-    d.ellipse([x + 7, y + 7, x + 19, y + 19], outline=accent, width=2)
-    d.ellipse([x + 11, y + 11, x + 15, y + 15], fill=accent)
+def mark_target(x, y, color):
+    pen.ellipse([x, y, x + 26, y + 26], outline=color, width=3)
+    pen.ellipse([x + 7, y + 7, x + 19, y + 19], outline=color, width=2)
+    pen.ellipse([x + 11, y + 11, x + 15, y + 15], fill=color)
 
 
-def g_wave(x, y, accent):
-    for wy in (y + 6, y + 16):
-        d.arc([x, wy, x + 26, wy + 14], 180, 360, fill=accent, width=3)
+def mark_wave(x, y, color):
+    for crest in (y + 6, y + 16):
+        pen.arc([x, crest, x + 26, crest + 14], 180, 360, fill=color, width=3)
 
 
-def g_sat(x, y, accent):
-    d.rectangle([x + 9, y + 8, x + 17, y + 19], fill=accent)
-    d.rectangle([x, y + 11, x + 8, y + 16], outline=accent, width=2)
-    d.rectangle([x + 18, y + 11, x + 26, y + 16], outline=accent, width=2)
-    d.line([x + 13, y + 8, x + 20, y + 1], fill=accent, width=2)
-    d.ellipse([x + 18, y - 1, x + 22, y + 3], fill=accent)
+def mark_satellite(x, y, color):
+    pen.rectangle([x + 9, y + 8, x + 17, y + 19], fill=color)
+    pen.rectangle([x, y + 11, x + 8, y + 16], outline=color, width=2)
+    pen.rectangle([x + 18, y + 11, x + 26, y + 16], outline=color, width=2)
+    pen.line([x + 13, y + 8, x + 20, y + 1], fill=color, width=2)
+    pen.ellipse([x + 18, y - 1, x + 22, y + 3], fill=color)
 
 
-def g_chart(x, y, accent):
-    for i, h in enumerate((9, 16, 23)):
-        d.rectangle([x + i * 9, y + 26 - h, x + i * 9 + 6, y + 26], fill=accent)
-    d.line([x, y + 26, x + 26, y + 1], fill=RED, width=2)
+def mark_chart(x, y, color):
+    for pos, tall in enumerate((9, 16, 23)):
+        pen.rectangle([x + pos * 9, y + 26 - tall, x + pos * 9 + 6, y + 26],
+                      fill=color)
+    pen.line([x, y + 26, x + 26, y + 1], fill=PALETTE["red"], width=2)
 
 
-gy0 = 508
-bw = 317
-bh = 158
-gap = 12
-stories = [
-    ("PAKISTAN • ATTACK", RED, "8 HOSTAGES KILLED AT REKO DIQ MINE",
-     "Separatists storm Barrick mine in Balochistan; all 7 gunmen killed.", g_burst),
-    ("MIDDLE EAST • IRAN", ORANGE, "F-16 DOWNING BLAMED ON FRIENDLY FIRE",
-     "U.S. review points to another American jet; inquiry still open.", g_flame),
-    ("UKRAINE • WAR", NAVY, "UKRAINE HITS TVER MISSILE-FUEL PLANT",
-     "Missiles, drones reportedly strike Redkino; at least 10 blasts.", g_target),
-    ("GAZA • STORM", GREEN, "GAZA BRACES FOR ANOTHER STORM",
-     "Third wave floods 11,000 tents; 103,000 hit, 220,000 affected.", g_wave),
-    ("CHINA • SPACE", GOLD, "CHINA FIRED A WEAPON FROM SPACE",
-     "Reuters: Shiyan-33 shot at a missile in late October.", g_sat),
-    ("USA • TRADE", (196, 92, 12), "TRUMP WARNS OF 300% TARIFFS",
-     "Firms not building in the U.S. face steep levies, Trump says.", g_chart),
+P = PALETTE
+STORIES = [
+    {"kicker": "PAKISTAN • ATTACK", "accent": P["red"],
+     "head": "8 HOSTAGES KILLED AT REKO DIQ MINE",
+     "sub": "Separatists storm Barrick mine in Balochistan; all 7 gunmen killed.",
+     "mark": mark_burst},
+    {"kicker": "MIDDLE EAST • IRAN", "accent": P["orange"],
+     "head": "F-16 DOWNING BLAMED ON FRIENDLY FIRE",
+     "sub": "U.S. review points to another American jet; inquiry still open.",
+     "mark": mark_flame},
+    {"kicker": "UKRAINE • WAR", "accent": P["navy"],
+     "head": "UKRAINE HITS TVER MISSILE-FUEL PLANT",
+     "sub": "Missiles, drones reportedly strike Redkino; at least 10 blasts.",
+     "mark": mark_target},
+    {"kicker": "GAZA • STORM", "accent": P["green"],
+     "head": "GAZA BRACES FOR ANOTHER STORM",
+     "sub": "Third wave floods 11,000 tents; 103,000 hit, 220,000 affected.",
+     "mark": mark_wave},
+    {"kicker": "CHINA • SPACE", "accent": P["gold"],
+     "head": "CHINA FIRED A WEAPON FROM SPACE",
+     "sub": "Reuters: Shiyan-33 shot at a missile in late October.",
+     "mark": mark_satellite},
+    {"kicker": "USA • TRADE", "accent": P["rust"],
+     "head": "TRUMP WARNS OF 300% TARIFFS",
+     "sub": "Firms not building in the U.S. face steep levies, Trump says.",
+     "mark": mark_chart},
 ]
-for i, (kicker, accent, head, sub, glyph) in enumerate(stories):
-    x = M + (i % 3) * (bw + gap)
-    y = gy0 + (i // 3) * (bh + gap)
-    block(x, y, bw, bh, kicker, accent, head, sub, glyph)
+grid_y, card_w, card_h, card_gap = 508, 317, 158, 12
+for pos, story in enumerate(STORIES):
+    draw_card(MARGIN + (pos % 3) * (card_w + card_gap),
+              grid_y + (pos // 3) * (card_h + card_gap),
+              card_w, card_h, story)
 
-# ---------------------------------------------------------- global signals
-sy0 = gy0 + 2 * bh + gap + 12
-d.rectangle([M, sy0, W - M, sy0 + 118], fill=(238, 240, 235))
-d.rectangle([M, sy0, W - M, sy0 + 118], outline=(203, 197, 184), width=2)
-d.text((M + 20, sy0 + 10), "GLOBAL SIGNALS", font=F(SANS_B, 23), fill=INK)
-signals = [
-    ("MARKETS", RED, "U.S. STOCKS TO TRADE 23 HOURS A DAY FROM TONIGHT"),
-    ("SECURITY", NAVY, "CIA CHIEF: U.S. NEEDS NO PEACE DEAL WITH IRAN"),
-    ("CLIMATE", GREEN, "AZORES FLOODS SWEEP CARS AWAY IN PORTUGAL"),
+# ------------------------------------------------------------ signals strip --
+strip_y = grid_y + 2 * card_h + card_gap + 12
+pen.rectangle([MARGIN, strip_y, CANVAS - MARGIN, strip_y + 118],
+              fill=PALETTE["band"])
+pen.rectangle([MARGIN, strip_y, CANVAS - MARGIN, strip_y + 118],
+              outline=PALETTE["rule"], width=2)
+pen.text((MARGIN + 20, strip_y + 10), "GLOBAL SIGNALS",
+         font=load_font(True, 23), fill=PALETTE["ink"])
+SIGNALS = [
+    ("MARKETS", P["red"], "U.S. STOCKS TO TRADE 23 HOURS A DAY FROM TONIGHT"),
+    ("SECURITY", P["navy"], "CIA CHIEF: U.S. NEEDS NO PEACE DEAL WITH IRAN"),
+    ("CLIMATE", P["green"], "AZORES FLOODS SWEEP CARS AWAY IN PORTUGAL"),
 ]
-cw = (W - 2 * M - 40) // 3
-for i, (kick, accent, head) in enumerate(signals):
-    x = M + 20 + i * cw
-    if i:
-        d.line([x - 10, sy0 + 46, x - 10, sy0 + 108], fill=(203, 197, 184), width=2)
-    d.text((x, sy0 + 44), kick, font=F(SANS_B, 20), fill=accent)
-    f = F(SANS_B, 20)
-    draw_lines(d, x, sy0 + 66, wrap(d, head, f, cw - 16)[:2], f, INK, gap=2)
+col_w = (CANVAS - 2 * MARGIN - 40) // 3
+for pos, (label, color, line) in enumerate(SIGNALS):
+    col_x = MARGIN + 20 + pos * col_w
+    if pos:
+        pen.line([col_x - 10, strip_y + 46, col_x - 10, strip_y + 108],
+                 fill=PALETTE["rule"], width=2)
+    pen.text((col_x, strip_y + 44), label, font=load_font(True, 20), fill=color)
+    sig_font = load_font(True, 20)
+    put_lines(pen, col_x, strip_y + 66,
+              split_lines(pen, line, sig_font, col_w - 16)[:2],
+              sig_font, PALETTE["ink"], leading=2)
 
-# ------------------------------------------------------------- footer ticker
-fy0 = sy0 + 118 + 8
-d.rectangle([0, fy0, W, H], fill=INK)
+# ----------------------------------------------------------------- ticker ---
+tick_y = strip_y + 118 + 8
+pen.rectangle([0, tick_y, CANVAS, CANVAS], fill=PALETTE["ink"])
 ticker = ("ALSO TODAY: TSMC BREAKS GROUND ON 5TH ARIZONA FAB WITH TRUMP  •  "
           "UK SPY CHIEF: 600,000+ RUSSIAN TROOPS KILLED  •  "
           "SAUDI COALITION STRIKES HOUTHIS AS RIYADH THREATENED  •  "
           "BOLSONARO LEAVES HOSPITAL")
-f_tick = F(SANS_B, 22)
-while d.textlength(ticker, font=f_tick) > W - 2 * M:
-    f_tick = F(SANS_B, f_tick.size - 1)
-tw = d.textlength(ticker, font=f_tick)
-d.text(((W - tw) / 2, fy0 + (H - fy0 - 28) / 2), ticker, font=f_tick, fill=WHITE)
+tick_font = load_font(True, 22)
+while pen.textlength(ticker, font=tick_font) > CANVAS - 2 * MARGIN:
+    tick_font = load_font(True, tick_font.size - 1)
+wide = pen.textlength(ticker, font=tick_font)
+pen.text(((CANVAS - wide) / 2, tick_y + (CANVAS - tick_y - 28) / 2),
+         ticker, font=tick_font, fill=PALETTE["white"])
 
-img.save("entry.png", optimize=True)
-print("saved entry.png", img.size)
+canvas.save("entry.png", optimize=True)
+print("entry.png written:", canvas.size)
